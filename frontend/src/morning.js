@@ -11,8 +11,7 @@ export const MORNING_SETTINGS = {
   chartEndHour: 23,
 };
 
-// 1時間ごとの予報で「雨の時間」とみなす基準
-const RAIN_PROBABILITY = 50; // %
+// 1時間ごとの予報で「雨の時間」とみなす降水量。グラフ (降水量) と文言を食い違わせないため、降水確率は使わない
 const RAIN_PRECIPITATION = 0.3; // mm/h
 
 // バイク判定のしきい値
@@ -42,10 +41,14 @@ export function isMorningTime(now) {
 }
 
 export function isRainHour(h) {
-  return h.precipitationProbability >= RAIN_PROBABILITY || h.precipitation >= RAIN_PRECIPITATION;
+  return h.precipitation >= RAIN_PRECIPITATION;
 }
 
-// 連続する雨の時間をまとめて [{ from: 15, to: 18, maxProbability: 84 }] (to は終了時刻=最後の時間+1)
+export function formatPrecipitation(mm) {
+  return mm >= 10 ? `${Math.round(mm)}mm` : `${mm.toFixed(1)}mm`;
+}
+
+// 連続する雨の時間をまとめて [{ from: 15, to: 18, maxPrecipitation: 2.4 }] (to は終了時刻=最後の時間+1)
 export function rainSpans(hourly, fromHour, toHour) {
   const spans = [];
   for (const h of hourly) {
@@ -53,16 +56,16 @@ export function rainSpans(hourly, fromHour, toHour) {
     const last = spans.at(-1);
     if (last && last.to === h.hour) {
       last.to = h.hour + 1;
-      last.maxProbability = Math.max(last.maxProbability, h.precipitationProbability);
+      last.maxPrecipitation = Math.max(last.maxPrecipitation, h.precipitation);
     } else {
-      spans.push({ from: h.hour, to: h.hour + 1, maxProbability: h.precipitationProbability });
+      spans.push({ from: h.hour, to: h.hour + 1, maxPrecipitation: h.precipitation });
     }
   }
   return spans;
 }
 
 export function formatRainSpans(spans) {
-  return spans.map((s) => `${s.from}時〜${s.to}時 (最大${s.maxProbability}%)`).join('、');
+  return spans.map((s) => `${s.from}時〜${s.to}時 (最大${formatPrecipitation(s.maxPrecipitation)})`).join('、');
 }
 
 const LEVEL_ORDER = { ok: 0, caution: 1, ng: 2 };

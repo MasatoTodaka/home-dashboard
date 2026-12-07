@@ -16,6 +16,16 @@
   min-height: 0;
 }
 
+/* 通常表示の下段は「ごみの1週間 + 予定3件」が入る高さにして、残りを上段 (時計・天気) に回す。
+   デバイス欄は中身が多いので contain: size で行の高さに影響させず、行に合わせて伸ばすだけにする */
+.dashboard:not(.morning) .dashboard-bottom {
+  flex: 0 0 auto;
+}
+
+.dashboard:not(.morning) .devices-panel {
+  contain: size;
+}
+
 .panel {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -139,6 +149,11 @@
   overflow: hidden;
 }
 
+/* 読み込み中や予定が少ない時も、予定3件分の高さは確保して画面の配置が動かないようにする */
+.calendar-events {
+  min-height: 10.5rem;
+}
+
 .event-list {
   list-style: none;
   margin: 0;
@@ -180,19 +195,71 @@
   min-width: 0;
 }
 
-.garbage-item .event-date-bar {
-  flex-direction: column;
+.calendar-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .garbage-deadline {
-  font-size: 0.8rem;
-  font-weight: 500;
-  opacity: 0.8;
+  font-size: 0.85rem;
+  opacity: 0.6;
 }
 
-.garbage-title {
-  flex-wrap: wrap;
-  gap: 8px;
+/* ごみ収集日 (今日から1週間) */
+.garbage-week {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.garbage-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 74px;
+  padding: 6px 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+
+.garbage-week-day.today {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* 今日の分は出す締切を過ぎたら薄くする */
+.garbage-week-day.passed .garbage-chip {
+  opacity: 0.35;
+}
+
+.garbage-week-label {
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.garbage-week-label.wd-0 {
+  color: #ff8a8a;
+}
+
+.garbage-week-label.wd-6 {
+  color: #8ab8ff;
+}
+
+.garbage-week .garbage-chip {
+  padding: 1px 0;
+  text-align: center;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .garbage-chip {

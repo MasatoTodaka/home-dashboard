@@ -57,7 +57,7 @@ function App() {
           <WeatherPanel />
         </div>
         <div className="dashboard-bottom">
-          <CalendarPanel />
+          <CalendarPanel now={now} />
           <DevicesPanel />
         </div>
       </div>

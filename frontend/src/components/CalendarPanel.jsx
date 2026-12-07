@@ -1,6 +1,9 @@
 import { fetchCalendarEvents, fetchGarbage } from '../api';
 import { usePolling } from '../usePolling';
-import { garbageStyle, upcomingGarbageDays } from '../garbage';
+import { garbageStyle, garbageWeek } from '../garbage';
+
+// 予定欄に出す件数。下段の高さはこの件数が収まるように決まる
+const MAX_EVENTS = 3;
 
 const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -32,58 +35,60 @@ function formatEventTime(event) {
     : `${formatDate(start)} ${formatTime(start)}`;
 }
 
-function GarbageRow({ day, deadline }) {
+// 今日から1週間のごみ収集日を横一列に並べる。収集のない日は空欄
+function GarbageWeek({ week }) {
   return (
-    <li className="event-item garbage-item">
-      <span className="event-date-bar">
-        <span>{formatDate(day.start)}</span>
-        {deadline && <span className="garbage-deadline">{deadline}まで</span>}
-      </span>
-      <span className="event-title-bar garbage-title">
-        {day.items.map((name) => {
-          const { label, className } = garbageStyle(name);
-          return (
-            <span key={name} className={`garbage-chip ${className}`}>
-              {label}
-            </span>
-          );
-        })}
-      </span>
-    </li>
+    <ol className="garbage-week">
+      {week.map((day) => (
+        <li
+          key={day.date.getTime()}
+          className={`garbage-week-day${day.isToday ? ' today' : ''}${day.passed ? ' passed' : ''}`}
+        >
+          <span className={`garbage-week-label wd-${day.date.getDay()}`}>
+            {day.isToday ? '今日' : `${day.date.getDate()}(${WEEKDAYS_JA[day.date.getDay()]})`}
+          </span>
+          {day.items.map((name) => {
+            const { short, className } = garbageStyle(name);
+            return (
+              <span key={name} className={`garbage-chip ${className}`}>
+                {short}
+              </span>
+            );
+          })}
+        </li>
+      ))}
+    </ol>
   );
 }
 
-export default function CalendarPanel() {
+export default function CalendarPanel({ now }) {
   const { data, error } = usePolling(fetchCalendarEvents, 5 * 60 * 1000);
   // ごみ収集日の取得失敗は予定の表示を妨げないよう、エラー表示せず単に出さない
   const { data: garbage } = usePolling(fetchGarbage, 5 * 60 * 1000);
-
-  // ごみの日は日付のみなので、その日の0時として予定と時系列で並べる (同時刻なら先頭)
-  const rows = [
-    ...upcomingGarbageDays(garbage).map((day) => ({ key: `garbage-${day.date}`, start: day.start, day })),
-    ...(data ?? []).map((event) => ({ key: event.id, start: new Date(event.start), event })),
-  ].sort((a, b) => a.start - b.start);
+  const week = garbageWeek(garbage, now);
 
   return (
     <div className="panel calendar-panel">
-      <h2>予定</h2>
-      {error && <p className="error">取得エラー: {error}</p>}
-      {!data && !error && <p>読み込み中...</p>}
-      {data && rows.length === 0 && <p className="muted">今月の予定はありません</p>}
-      {rows.length > 0 && (
-        <ul className="event-list">
-          {rows.map((row) =>
-            row.day ? (
-              <GarbageRow key={row.key} day={row.day} deadline={garbage.deadline} />
-            ) : (
-              <li key={row.key} className="event-item">
-                <span className="event-date-bar">{formatEventTime(row.event)}</span>
-                <span className="event-title-bar">{row.event.title}</span>
+      <div className="calendar-header">
+        <h2>予定</h2>
+        {garbage?.deadline && <span className="garbage-deadline">ごみは朝{garbage.deadline}まで</span>}
+      </div>
+      {week.length > 0 && <GarbageWeek week={week} />}
+      <div className="calendar-events">
+        {error && <p className="error">取得エラー: {error}</p>}
+        {!data && !error && <p>読み込み中...</p>}
+        {data && data.length === 0 && <p className="muted">今月の予定はありません</p>}
+        {data?.length > 0 && (
+          <ul className="event-list">
+            {data.slice(0, MAX_EVENTS).map((event) => (
+              <li key={event.id} className="event-item">
+                <span className="event-date-bar">{formatEventTime(event)}</span>
+                <span className="event-title-bar">{event.title}</span>
               </li>
-            )
-          )}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

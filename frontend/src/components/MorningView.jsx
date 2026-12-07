@@ -1,7 +1,7 @@
 import { fetchCalendarEvents, fetchGarbage, fetchWeather } from '../api';
 import { usePolling } from '../usePolling';
 import { garbageStyle, upcomingGarbageDays } from '../garbage';
-import { MORNING_SETTINGS, formatRainSpans, isRainHour, judgeBike, rainSpans } from '../morning';
+import { MORNING_SETTINGS, formatPrecipitation, formatRainSpans, isRainHour, judgeBike, rainSpans } from '../morning';
 import Clock from './Clock';
 import { BikeIcon, WeatherIcon, WindIcon } from './icons';
 
@@ -72,39 +72,41 @@ function BikeCard({ weather, now }) {
   );
 }
 
+// 降水量 (mm/h) の目盛りの上限。小雨が大げさに見えないよう、最低でもこの値を満タンにする
+const RAIN_CHART_MIN_SCALE = 2;
+
 function RainChart({ weather, now }) {
   const { chartStartHour, chartEndHour } = MORNING_SETTINGS;
   const hours = (weather?.hourly ?? []).filter((h) => h.hour >= chartStartHour && h.hour <= chartEndHour);
   const currentHour = now.getHours();
   const upcoming = hours.filter((h) => h.hour >= currentHour);
   const spans = rainSpans(upcoming, chartStartHour, chartEndHour);
-  // 数値ラベルは「これからの時間で最も降水確率が高い1本」にだけ付ける
-  const peak = upcoming.reduce(
-    (best, h) => (h.precipitationProbability > (best?.precipitationProbability ?? 0) ? h : best),
-    null
-  );
+  const scale = Math.max(RAIN_CHART_MIN_SCALE, ...hours.map((h) => h.precipitation));
+  const heightOf = (h) => `${(h.precipitation / scale) * 100}%`;
+  // 数値ラベルは「これからの時間で最も降水量が多い1本」にだけ付ける
+  const peak = upcoming.reduce((best, h) => (h.precipitation > (best?.precipitation ?? 0) ? h : best), null);
 
   return (
     <div className="panel morning-rain">
       <div className="morning-rain-header">
         <h2>今日の雨</h2>
         <span className="morning-rain-summary">
-          {weather ? (spans.length ? `${formatRainSpans(spans)} に雨の可能性` : '雨の心配はなさそう') : ''}
+          {weather ? (spans.length ? `${formatRainSpans(spans)} に雨の予報` : '雨の心配はなさそう') : ''}
         </span>
       </div>
       {hours.length > 0 && (
-        <div className="rain-chart" role="img" aria-label="1時間ごとの降水確率">
+        <div className="rain-chart" role="img" aria-label="1時間ごとの降水量">
           {hours.map((h) => (
             <div key={h.time} className={`rain-col${h.hour < currentHour ? ' past' : ''}`}>
               <div className="rain-bar-area">
                 {h === peak && (
-                  <span className="rain-peak-label" style={{ bottom: `calc(${h.precipitationProbability}% + 4px)` }}>
-                    {h.precipitationProbability}%
+                  <span className="rain-peak-label" style={{ bottom: `calc(${heightOf(h)} + 4px)` }}>
+                    {formatPrecipitation(h.precipitation)}
                   </span>
                 )}
                 <div
                   className={`rain-bar${isRainHour(h) ? ' rainy' : ''}`}
-                  style={{ height: `${h.precipitationProbability}%` }}
+                  style={{ height: heightOf(h) }}
                 />
               </div>
               <span className={`rain-hour${h.hour === currentHour ? ' now' : ''}`}>
